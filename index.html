@@ -13,11 +13,13 @@
       align-items: center;
       min-height: 100vh;
       margin: 0;
+      padding: 16px;
+      box-sizing: border-box;
       background-color: #f4f4f9;
     }
     .container {
       background: white;
-      padding: 2rem;
+      padding: 1.5rem;
       border-radius: 12px;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
       text-align: center;
@@ -26,21 +28,22 @@
     }
     input {
       width: 100%;
-      padding: 10px;
+      padding: 12px;
       margin: 12px 0;
       border: 1px solid #ccc;
       border-radius: 6px;
       box-sizing: border-box;
-      font-size: 16px;
+      font-size: 16px; /* 16px alatt iOS ráközelít az inputra */
     }
     button {
       width: 100%;
-      padding: 10px;
+      padding: 12px;
       background-color: #0066ff;
       color: white;
       border: none;
       border-radius: 6px;
       font-size: 16px;
+      font-weight: 600;
       cursor: pointer;
     }
     button:hover {
@@ -51,20 +54,21 @@
       max-width: 100%;
       border: 1px solid #eee;
       border-radius: 8px;
-      display: none; /* Kezdetben rejtett */
+      display: none;
     }
     #letoltesGomb {
       display: none;
-      margin-top: 10px;
+      margin-top: 12px;
       background-color: #28a745;
-      text-decoration: none;
-      color: white;
-      padding: 10px;
-      border-radius: 6px;
-      font-size: 16px;
     }
     #letoltesGomb:hover {
       background-color: #218838;
+    }
+    .tipp {
+      display: none;
+      font-size: 13px;
+      color: #666;
+      margin-top: 8px;
     }
   </style>
 </head>
@@ -75,12 +79,11 @@
     <input type="text" id="szovegInput" placeholder="Írd ide a szöveget..." />
     <button onclick="generaljQR()">Generálás</button>
     
-    <!-- Rejtett tároló a nyers QR kódnak -->
     <div id="rejtettQr" style="display: none;"></div>
     
-    <!-- Ez lesz a végső, egybefűzött kép -->
     <img id="eredmenyKep" alt="Generált QR kód szöveggel" />
-    <a id="letoltesGomb" download="qrcode.png">Kép letöltése</a>
+    <button id="letoltesGomb" onclick="mentesVagyMegosztas()">Kép mentése</button>
+    <p id="mobilTipp" class="tipp">Tipp: A képet hosszan nyomva is elmentheted a galériába.</p>
   </div>
 
   <script>
@@ -88,6 +91,10 @@
     const rejtettQr = document.getElementById("rejtettQr");
     const eredmenyKep = document.getElementById("eredmenyKep");
     const letoltesGomb = document.getElementById("letoltesGomb");
+    const mobilTipp = document.getElementById("mobilTipp");
+
+    let aktualisBlob = null;
+    let aktualisBlobUrl = null;
 
     function generaljQR() {
       const szoveg = inputMezo.value.trim();
@@ -97,64 +104,90 @@
         return;
       }
 
-      // Korábbi QR törlése és új létrehozása a rejtett div-ben
+      // Korábbi memória felszabadítása
+      if (aktualisBlobUrl) {
+        URL.revokeObjectURL(aktualisBlobUrl);
+      }
+
       rejtettQr.innerHTML = "";
       new QRCode(rejtettQr, {
         text: szoveg,
-        width: 220,
-        height: 220,
+        width: 240,
+        height: 240,
         colorDark: "#000000",
         colorLight: "#ffffff",
         correctLevel: QRCode.CorrectLevel.H
       });
 
-      // Rövid várakozás, amíg a könyvtár kirajzolja a belső canvas-t
       setTimeout(() => {
         const qrCanvas = rejtettQr.querySelector("canvas");
         if (!qrCanvas) return;
 
-        // Új, közös vászon (canvas) létrehozása a QR kódnak és a szövegnek
         const vegsoCanvas = document.createElement("canvas");
         const ctx = vegsoCanvas.getContext("2d");
 
         const margok = 20;
-        const szovegHely = 40;
+        const szovegHely = 44;
         vegsoCanvas.width = qrCanvas.width + margok * 2;
         vegsoCanvas.height = qrCanvas.height + margok * 2 + szovegHely;
 
-        // Fehér háttér kitöltése (hogy ne legyen átlátszó mentéskor)
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, vegsoCanvas.width, vegsoCanvas.height);
-
-        // QR kód rámásolása
         ctx.drawImage(qrCanvas, margok, margok);
 
-        // Szöveg formázása és ráírása a QR kód alá
         ctx.fillStyle = "#000000";
         ctx.font = "bold 16px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         
-        // Ha túl hosszú a szöveg, ne lógjon le a képről
         const maxSzelesseg = vegsoCanvas.width - 20;
-        const xPozicio = vegsoCanvas.width / 2;
-        const yPozicio = qrCanvas.height + margok + (szovegHely / 2);
-        
-        ctx.fillText(szoveg, xPozicio, yPozicio, maxSzelesseg);
+        ctx.fillText(szoveg, vegsoCanvas.width / 2, qrCanvas.height + margok + (szovegHely / 2), maxSzelesseg);
 
-        // A kész vászon átalakítása valódi képpé (PNG Data URL)
-        const kepAdat = vegsoCanvas.toDataURL("image/png");
-        
-        eredmenyKep.src = kepAdat;
-        eredmenyKep.style.display = "inline-block";
-        
-        letoltesGomb.href = kepAdat;
-        letoltesGomb.style.display = "block";
+        // Valódi fájlobjektum (Blob) készítése a Data URL helyett
+        vegsoCanvas.toBlob((blob) => {
+          aktualisBlob = blob;
+          aktualisBlobUrl = URL.createObjectURL(blob);
+          
+          eredmenyKep.src = aktualisBlobUrl;
+          eredmenyKep.style.display = "inline-block";
+          letoltesGomb.style.display = "block";
+          mobilTipp.style.display = "block";
+        }, "image/png");
       }, 50);
+    }
+
+    async function mentesVagyMegosztas() {
+      if (!aktualisBlob) return;
+
+      const fajlNev = "qrcode.png";
+      const fajl = new File([aktualisBlob], fajlNev, { type: "image/png" });
+
+      // 1. Próbálkozás: Mobil natív megosztás / Kép mentése menü (iOS és modern Android)
+      if (navigator.canShare && navigator.canShare({ files: [fajl] })) {
+        try {
+          await navigator.share({
+            files: [fajl],
+            title: "QR Kód"
+          });
+          return; // Sikeres megosztás/mentés után kilépünk
+        } catch (err) {
+          // Ha a felhasználó megszakította a megosztást, nem csinálunk semmit
+          if (err.name === "AbortError") return;
+        }
+      }
+
+      // 2. Tartalék megoldás (asztali gép vagy régebbi mobilböngésző): Blob letöltés
+      const link = document.createElement("a");
+      link.href = aktualisBlobUrl;
+      link.download = fajlNev;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
     }
 
     inputMezo.addEventListener("keypress", function(event) {
       if (event.key === "Enter") {
+        inputMezo.blur(); // Mobilon elrejti a billentyűzetet generáláskor
         generaljQR();
       }
     });
