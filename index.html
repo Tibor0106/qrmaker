@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QR Kód Generátor Felirattal</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      background-color: #f4f4f9;
+    }
+    .container {
+      background: white;
+      padding: 2rem;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      text-align: center;
+      width: 100%;
+      max-width: 360px;
+    }
+    input {
+      width: 100%;
+      padding: 10px;
+      margin: 12px 0;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      box-sizing: border-box;
+      font-size: 16px;
+    }
+    button {
+      width: 100%;
+      padding: 10px;
+      background-color: #0066ff;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #0052cc;
+    }
+    #eredmenyKep {
+      margin-top: 20px;
+      max-width: 100%;
+      border: 1px solid #eee;
+      border-radius: 8px;
+      display: none; /* Kezdetben rejtett */
+    }
+    #letoltesGomb {
+      display: none;
+      margin-top: 10px;
+      background-color: #28a745;
+      text-decoration: none;
+      color: white;
+      padding: 10px;
+      border-radius: 6px;
+      font-size: 16px;
+    }
+    #letoltesGomb:hover {
+      background-color: #218838;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>QR Kód Generátor</h2>
+    <input type="text" id="szovegInput" placeholder="Írd ide a szöveget..." />
+    <button onclick="generaljQR()">Generálás</button>
+    
+    <!-- Rejtett tároló a nyers QR kódnak -->
+    <div id="rejtettQr" style="display: none;"></div>
+    
+    <!-- Ez lesz a végső, egybefűzött kép -->
+    <img id="eredmenyKep" alt="Generált QR kód szöveggel" />
+    <a id="letoltesGomb" download="qrcode.png">Kép letöltése</a>
+  </div>
+
+  <script>
+    const inputMezo = document.getElementById("szovegInput");
+    const rejtettQr = document.getElementById("rejtettQr");
+    const eredmenyKep = document.getElementById("eredmenyKep");
+    const letoltesGomb = document.getElementById("letoltesGomb");
+
+    function generaljQR() {
+      const szoveg = inputMezo.value.trim();
+      
+      if (!szoveg) {
+        alert("Kérlek, adj meg valamilyen szöveget!");
+        return;
+      }
+
+      // Korábbi QR törlése és új létrehozása a rejtett div-ben
+      rejtettQr.innerHTML = "";
+      new QRCode(rejtettQr, {
+        text: szoveg,
+        width: 220,
+        height: 220,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.H
+      });
+
+      // Rövid várakozás, amíg a könyvtár kirajzolja a belső canvas-t
+      setTimeout(() => {
+        const qrCanvas = rejtettQr.querySelector("canvas");
+        if (!qrCanvas) return;
+
+        // Új, közös vászon (canvas) létrehozása a QR kódnak és a szövegnek
+        const vegsoCanvas = document.createElement("canvas");
+        const ctx = vegsoCanvas.getContext("2d");
+
+        const margok = 20;
+        const szovegHely = 40;
+        vegsoCanvas.width = qrCanvas.width + margok * 2;
+        vegsoCanvas.height = qrCanvas.height + margok * 2 + szovegHely;
+
+        // Fehér háttér kitöltése (hogy ne legyen átlátszó mentéskor)
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, vegsoCanvas.width, vegsoCanvas.height);
+
+        // QR kód rámásolása
+        ctx.drawImage(qrCanvas, margok, margok);
+
+        // Szöveg formázása és ráírása a QR kód alá
+        ctx.fillStyle = "#000000";
+        ctx.font = "bold 16px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        
+        // Ha túl hosszú a szöveg, ne lógjon le a képről
+        const maxSzelesseg = vegsoCanvas.width - 20;
+        const xPozicio = vegsoCanvas.width / 2;
+        const yPozicio = qrCanvas.height + margok + (szovegHely / 2);
+        
+        ctx.fillText(szoveg, xPozicio, yPozicio, maxSzelesseg);
+
+        // A kész vászon átalakítása valódi képpé (PNG Data URL)
+        const kepAdat = vegsoCanvas.toDataURL("image/png");
+        
+        eredmenyKep.src = kepAdat;
+        eredmenyKep.style.display = "inline-block";
+        
+        letoltesGomb.href = kepAdat;
+        letoltesGomb.style.display = "block";
+      }, 50);
+    }
+
+    inputMezo.addEventListener("keypress", function(event) {
+      if (event.key === "Enter") {
+        generaljQR();
+      }
+    });
+  </script>
+
+</body>
+</html>
